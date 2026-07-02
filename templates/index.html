@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Chat Room</title>
+    <!-- Socket.IO Client Library -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        
+        /* Card Container */
+        .chat-container { background: white; width: 400px; height: 600px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* Login Screen */
+        #login-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 30px; text-align: center; }
+        #login-screen h2 { margin-bottom: 20px; color: #333; }
+        input[type="text"] { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; outline: none; }
+        button { width: 100%; padding: 12px; background-color: #0084ff; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; transition: background 0.2s; }
+        button:hover { background-color: #0066cc; }
+
+        /* Chat Screen */
+        #chat-screen { display: none; flex-direction: column; height: 100%; }
+        .chat-header { background: #0084ff; color: white; padding: 15px; font-size: 18px; font-weight: bold; text-align: center; }
+        .messages-area { flex: 1; padding: 15px; overflow-y: auto; background: #f9f9f9; display: flex; flex-direction: column; gap: 10px; }
+        
+        /* Message Bubbles */
+        .msg { max-width: 75%; padding: 10px 14px; border-radius: 15px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
+        .msg.other { background: #e4e6eb; align-self: flex-start; color: #050505; }
+        .msg.me { background: #0084ff; align-self: flex-end; color: white; }
+        .msg .username { font-size: 11px; font-weight: bold; display: block; margin-bottom: 3px; opacity: 0.8; }
+        
+        /* Input Area */
+        .input-area { padding: 15px; display: flex; gap: 10px; background: white; border-top: 1px solid #eee; }
+        #message-input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 20px; outline: none; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <!-- Screen 1: Login -->
+    <div id="login-screen">
+        <h2>Join Global Chat</h2>
+        <input type="text" id="username-input" placeholder="Enter your name..." autocomplete="off">
+        <button onclick="joinChat()">Enter Chat</button>
+    </div>
+
+    <!-- Screen 2: Chat Room -->
+    <div id="chat-screen">
+        <div class="chat-header">Global Room</div>
+        <div class="messages-area" id="messages-area"></div>
+        <div class="input-area">
+            <input type="text" id="message-input" placeholder="Type a message..." autocomplete="off">
+            <button id="send-btn" style="width: auto; padding: 10px 20px; border-radius: 20px;">Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const socket = io();
+    let currentUsername = "";
+
+    const loginScreen = document.getElementById('login-screen');
+    const chatScreen = document.getElementById('chat-screen');
+    const messagesArea = document.getElementById('messages-area');
+    const messageInput = document.getElementById('message-input');
+
+    // Switch screen to chat mode
+    function joinChat() {
+        const username = document.getElementById('username-input').value.trim();
+        if (username) {
+            currentUsername = username;
+            loginScreen.style.display = 'none';
+            chatScreen.style.display = 'flex';
+            scrollToBottom();
+        }
+    }
+
+    // Render a single message bubble
+    function appendMessage(data) {
+        const msgDiv = document.createElement('div');
+        const isMe = data.username === currentUsername;
+        
+        msgDiv.classList.add('msg', isMe ? 'me' : 'other');
+        msgDiv.innerHTML = `<span class="username">${data.username}</span>${data.content}`;
+        
+        messagesArea.appendChild(msgDiv);
+        scrollToBottom();
+    }
+
+    function scrollToBottom() {
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+    }
+
+    // Load message history on connect
+    socket.on('load_history', function(history) {
+        messagesArea.innerHTML = ''; // Clear fallback text
+        history.forEach(appendMessage);
+    });
+
+    // Receive incoming messages in real-time
+    socket.on('receive_message', function(data) {
+        appendMessage(data);
+    });
+
+    // Send message handling
+    function sendMessage() {
+        const text = messageInput.value.trim();
+        if (text) {
+            socket.emit('send_message', { username: currentUsername, content: text });
+            messageInput.value = '';
+        }
+    }
+
+    document.getElementById('send-btn').addEventListener('click', sendMessage);
+    messageInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') sendMessage();
+    });
+</script>
+
+</body>
+</html>
